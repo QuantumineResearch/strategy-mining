@@ -3,7 +3,7 @@
     "id": "strategy-mining",
     "title": "Strategy mining",
     "description": "Research a trading strategy, from an idea to a report",
-    "skills": "skills",
-    "agents": "agents"
+    "skills": "plugin/skills",
+    "agents": "plugin/agents"
   }
 ]

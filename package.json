@@ -13,7 +13,7 @@
   "bin": {
     "strategy-mining": "installer/cli.js"
   },
-  "files": ["installer/*.js", "installer/modules.json", "skills", "agents"],
+  "files": ["installer/*.js", "installer/modules.json", "plugin"],
   "engines": {
     "node": ">=22.20.0"
   },

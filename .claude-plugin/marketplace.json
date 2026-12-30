@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "strategy-mining",
-      "source": "./",
+      "source": "./plugin",
       "description": "Take a trading idea, or an existing strategy, to a backtested strategy with a report."
     }
   ]

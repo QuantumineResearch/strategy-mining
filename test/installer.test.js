@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 const CLI = resolve(import.meta.dirname, '../installer/cli.js')
-const SKILLS = readdirSync(resolve(import.meta.dirname, '../skills')).sort()
+const SKILLS = readdirSync(resolve(import.meta.dirname, '../plugin/skills')).sort()
 
 function place(t) {
   const root = mkdtempSync(join(tmpdir(), 'strategy-mining-'))

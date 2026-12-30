@@ -18,7 +18,7 @@ Found a security problem? Follow [SECURITY.md](SECURITY.md) instead.
 
 For anything larger than a small fix, open an issue first so we can agree on it before you write it.
 
-The skills are in `skills/`, one folder each, and the sub-agents are in `agents/`. When you edit them:
+The skills are in `plugin/skills/`, one folder each, and the sub-agents are in `plugin/agents/`. When you edit them:
 
 - **Fix the cause.** Do not add a rule for one mistake by one model. Change the instruction that led to it.
 - **Keep it general.** The skills must work with any agent, backtester and market.

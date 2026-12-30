@@ -1,5 +1,6 @@
 {
   "name": "strategy-mining",
+  "title": "Strategy mining",
   "version": "0.1.0",
   "description": "Skills and sub-agents that take a trading idea, or an existing strategy, to a backtested strategy with a report, or to an honest \"no edge\".",
   "author": { "name": "Quantumine Research" },
