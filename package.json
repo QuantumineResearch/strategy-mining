@@ -1,0 +1,27 @@
+{
+  "name": "strategy-mining",
+  "version": "0.1.0",
+  "description": "Skills and sub-agents that teach a coding agent to research trading strategies.",
+  "license": "Apache-2.0",
+  "author": "Quantumine Research",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/QuantumineResearch/strategy-mining.git"
+  },
+  "keywords": ["trading", "backtesting", "quant", "research", "strategy", "agent-skills"],
+  "type": "module",
+  "bin": {
+    "strategy-mining": "installer/cli.js"
+  },
+  "files": ["installer/*.js", "installer/modules.json", "skills", "agents"],
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0",
+    "skills": "1.12.2"
+  }
+}

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study map</title>
+<!--
+The map of one strategy study. It holds no data of its own: map-data.js beside it does, so this file
+is copied as it is and only that one is written. No server and no network are needed.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#f7f7f8, #131316);
+  --dot: light-dark(#dddde1, #28282b);
+  --card: light-dark(#ffffff, #1b1b1e);
+  --head: light-dark(#ededf0, #26262a);
+  --line: light-dark(#e2e2e6, #28282b);
+  --edge: light-dark(#c4c4ca, #3d3d40);
+  --edge-dim: light-dark(#dcdce0, #333336);
+  --wire: light-dark(#b4b4bb, #4a4a4e);
+  --wire-kept: light-dark(#6b6b73, #a1a1a4);
+  --ink: light-dark(#18181b, #eeeef1);
+  --ink-2: light-dark(#3f3f46, #c7c7ca);
+  --ink-3: light-dark(#62626a, #a1a1a4);
+  --on: light-dark(#0000000f, #ffffff17);
+  --ok: light-dark(#1a7f37, #3fb950);
+  --bad: light-dark(#cf222e, #ff6359);
+  --accent: #3d67e7;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; position: relative; overflow: hidden;
+  background: var(--ground); color: var(--ink); font: 14px/20px system-ui, sans-serif;
+}
+button, input, a { font: inherit; color: inherit; }
+button { border: 0; padding: 0; background: none; text-align: left; cursor: pointer; }
+a { text-decoration: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.small { width: 14px; height: 14px; stroke-width: 2; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+#bar {
+  position: absolute; top: 10px; right: 20px; z-index: 1; padding: 4px; border-radius: 10px;
+  display: flex; align-items: center; gap: 4px; background: var(--ground);
+}
+.tool { height: 28px; min-width: 28px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; color: var(--ink-2); font-weight: 500; }
+a.tool { padding: 0 10px; }
+.tool:hover, .zoom button:hover { background: var(--on); }
+.tool:not([href]):is(a) { opacity: .45; background: none; }
+#find { width: 150px; height: 28px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); }
+.view { margin: 0 0 0 4px; padding: 2px; height: 28px; display: flex; gap: 2px; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--edge); }
+.view label { position: relative; padding: 2px 10px; border-radius: 6px; color: var(--ink-2); font-weight: 500; cursor: pointer; }
+.view input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.view label:has(:checked) { background: var(--on); color: var(--ink); }
+.view label:has(:focus-visible) { outline: 2px solid var(--accent); }
+
+#map { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; background: radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 16px 16px local; }
+#map:focus-visible { outline-offset: -2px; }
+#canvas { position: relative; }
+#wires { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+#wires path { stroke: var(--wire); }
+#wires .kept { stroke: var(--wire-kept); stroke-width: 1.5; }
+#wires .dropped, #wires .failed { stroke-dasharray: 3 3; }
+.card {
+  position: absolute; height: 52px; padding: 0 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  border: 1px solid var(--edge); border-radius: 8px; background: var(--card);
+}
+.card:hover { border-color: var(--ink-3); }
+.card.kept { border-color: var(--ok); }
+.card.failed { border-color: var(--bad); }
+.card.dropped { border-color: var(--edge-dim); }
+.card.dropped .title { color: var(--ink-3); }
+.card.faint { opacity: .55; }
+.card[aria-expanded=true] { box-shadow: 0 0 0 3px var(--on); }
+.card > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.title { flex: 1; font-weight: 500; }
+.title, .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .note { display: block; font-size: 12px; color: var(--ink-3); }
+.card .kind { color: var(--ink-3); }
+.mark.kept { color: var(--ok); }
+.mark.failed { color: var(--bad); }
+.mark { color: var(--ink-3); }
+#none { position: absolute; top: 92px; left: 24px; margin: 0; color: var(--ink-3); }
+.zoom {
+  position: absolute; right: 20px; bottom: 14px; padding: 3px; display: flex; align-items: center; gap: 2px;
+  border: 1px solid var(--edge); border-radius: 9px; background: var(--card); color: var(--ink-2);
+}
+.zoom button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; }
+.zoom output { width: 44px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+[popover] {
+  inset: auto; margin: 0; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink);
+  box-shadow: 0 8px 24px -4px #00000059;
+}
+#filter { top: 48px; right: 20px; padding: 8px; }
+#filter label { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
+#filter input { margin: 0; accent-color: var(--accent); }
+#pop { position: fixed; width: min(340px, 100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; padding: 14px 16px 16px; overflow-wrap: anywhere; }
+#pop h2 { margin: 0; flex: 1; font-size: 15px; line-height: 22px; font-weight: 600; }
+#pop p { margin: 14px 0 0; color: var(--ink-2); }
+#pop dl { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 10px 20px; }
+#pop dt { font-size: 12px; line-height: 16px; color: var(--ink-3); }
+#pop dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.top { display: flex; align-items: flex-start; }
+.top .tool { margin: -3px -8px 0 0; }
+.verdict { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.verdict.kept { color: var(--ok); }
+.verdict.failed { color: var(--bad); }
+.verdict.dropped { color: var(--ink-3); }
+#pop .verdict { font-size: 12px; line-height: 16px; }
+#open { margin-top: 14px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 500; }
+
+#compare { flex: 1; min-height: 0; overflow: auto; padding: 58px 32px 26px; }
+#compare p { margin: 0 0 14px; color: var(--ink-2); }
+#compare table + p { margin: 14px 0 0; color: var(--ink-3); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; background: var(--ground); font-variant-numeric: tabular-nums; }
+th { padding: 7px 14px; background: var(--head); font-weight: 600; white-space: nowrap; }
+td { padding: 7px 14px; border-top: 1px solid var(--line); }
+th, td { text-align: right; }
+:is(th, td):is(:first-child, :last-child) { text-align: left; }
+td b { display: block; font-weight: 500; }
+td small { display: block; font-size: 13px; color: var(--ink-3); }
+tr.best td { background: var(--on); }
+#fault { margin: 24px; max-width: 60ch; overflow-wrap: anywhere; }
+
+@media (max-width: 759px) {
+  #bar { position: static; justify-content: flex-end; border-radius: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+  #bar:has(#find:not([hidden])) { flex-wrap: wrap; }
+  #find { order: 1; width: 100%; }
+  #filter { right: 12px; }
+  .zoom { display: none; }
+  #compare { padding: 16px 12px; }
+  table, tbody, tr { display: block; }
+  thead { display: none; }
+  tr { padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  tr + tr { border-top: 1px solid var(--line); }
+  tr.best { background: var(--on); }
+  tr td, tr.best td { padding: 0; border: 0; background: none; text-align: left; }
+  td:first-child { flex: 1 0 calc(100% - 120px); }
+  td:last-child { order: -1; min-width: 88px; }
+  td:first-child { order: -2; }
+  td[data-name]::before { content: attr(data-name); display: block; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="M8.5 3.5h7a5 5 0 0 1 5 5v5.1a2 2 0 0 1-.6 1.4l-4.9 4.9a2 2 0 0 1-1.4.6H8.5a5 5 0 0 1-5-5v-7a5 5 0 0 1 5-5ZM14.25 20.2v-3.7a2.25 2.25 0 0 1 2.25-2.25h3.7"/></symbol>
+  <symbol id="i-direction" viewBox="0 0 24 24"><path d="M4.5 12h15M13.25 5.75L19.5 12l-6.25 6.25"/></symbol>
+  <symbol id="i-backtest" viewBox="0 0 24 24"><path d="M3.3 14.2A8.95 8.95 0 1 0 5.6 5.6L3.5 7.9M3.5 3.4v4.5H8M12 7.25V9.5M12 14.75V17M11 9.5h2a1.4 1.4 0 0 1 1.4 1.4v2.45a1.4 1.4 0 0 1-1.4 1.4h-2a1.4 1.4 0 0 1-1.4-1.4v-2.45a1.4 1.4 0 0 1 1.4-1.4Z"/></symbol>
+  <symbol id="i-finding" viewBox="0 0 24 24"><path d="M9 16.5C9 14.7 6 13.3 6 9.5a6 6 0 0 1 12 0c0 3.8-3 5.2-3 7ZM9.75 20.5h4.5M12 16.5v-4.25M10 10.75l2 1.5 2-1.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M11.3 3.4a2 2 0 0 1 1.4 0l5.7 2.1a2 2 0 0 1 1.35 1.9v4.1c0 4.1-2.5 7.2-7 9.1a1.9 1.9 0 0 1-1.5 0c-4.5-1.9-7-5-7-9.1V7.4A2 2 0 0 1 5.6 5.5ZM12 3.4V20.5"/></symbol>
+  <symbol id="i-out-of-sample" viewBox="0 0 24 24"><path d="M8.25 10.5h7.5a3.75 3.75 0 0 1 3.75 3.75v2.5a3.75 3.75 0 0 1-3.75 3.75h-7.5a3.75 3.75 0 0 1-3.75-3.75v-2.5a3.75 3.75 0 0 1 3.75-3.75ZM8 10.5V7.25a4 4 0 0 1 7.6-1.7M12 14.5v2"/></symbol>
+  <symbol id="i-submitted" viewBox="0 0 24 24"><path d="M12 3A9 9 0 0 1 12 21 9 9 0 0 1 12 3ZM8 12.3l2.8 2.8 5.2-5.6"/></symbol>
+  <symbol id="i-kept" viewBox="0 0 24 24"><path d="M4.75 12.75L9.75 17.5 19.25 7"/></symbol>
+  <symbol id="i-dropped" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-failed" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-running" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><path d="M10.75 3.5A7.25 7.25 0 0 1 10.75 18 7.25 7.25 0 0 1 10.75 3.5ZM16 16l4.5 4.5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M6 3.5v7.2M6 16.3v4.2M12 3.5v2.2M12 11.3v9.2M18 3.5v9.2M18 18.3v2.2M6 11.4A2.1 2.1 0 0 1 6 15.6 2.1 2.1 0 0 1 6 11.4ZM12 6.4A2.1 2.1 0 0 1 12 10.6 2.1 2.1 0 0 1 12 6.4ZM18 13.4A2.1 2.1 0 0 1 18 17.6 2.1 2.1 0 0 1 18 13.4Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3.5H9A4 4 0 0 0 5 7.5v9a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4V9ZM13.5 3.5V7a2 2 0 0 0 2 2H19M9 13h6M9 16.5h3.25"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3.75 9V8A4.25 4.25 0 0 1 8 3.75h1M15 3.75h1A4.25 4.25 0 0 1 20.25 8v1M20.25 15v1A4.25 4.25 0 0 1 16 20.25h-1M9 20.25H8A4.25 4.25 0 0 1 3.75 16v-1M10 9h4a1.75 1.75 0 0 1 1.75 1.75v2.5a1.75 1.75 0 0 1-1.75 1.75h-4a1.75 1.75 0 0 1-1.75-1.75v-2.5a1.75 1.75 0 0 1 1.75-1.75Z"/></symbol>
+</svg>
+
+<header id="bar">
+  <button class="tool on-map" id="find-toggle" type="button" title="Find on the map" aria-label="Find on the map" aria-expanded="false" aria-controls="find"><svg class="icon"><use href="#i-find"/></svg></button>
+  <input class="on-map" id="find" type="search" placeholder="Find" aria-label="Find on the map" hidden>
+  <button class="tool on-map" type="button" title="Filter" aria-label="Filter" popovertarget="filter"><svg class="icon"><use href="#i-filter"/></svg></button>
+  <a class="tool" id="plan"><svg class="icon small"><use href="#i-file"/></svg>Plan</a>
+  <a class="tool" id="report"><svg class="icon small"><use href="#i-file"/></svg>Report</a>
+  <fieldset class="view" aria-label="View">
+    <label><input type="radio" name="view" value="map" checked>Map</label>
+    <label><input type="radio" name="view" value="compare">Compare</label>
+  </fieldset>
+</header>
+<main id="map" tabindex="0" aria-label="Map"><div id="canvas"></div></main>
+<main id="compare" tabindex="0" aria-label="Compare" hidden></main>
+<div class="zoom on-map">
+  <button type="button" id="out" title="Zoom out" aria-label="Zoom out"><svg class="icon"><use href="#i-out"/></svg></button>
+  <output id="percent">100%</output>
+  <button type="button" id="in" title="Zoom in" aria-label="Zoom in"><svg class="icon"><use href="#i-in"/></svg></button>
+  <button type="button" id="fit" title="Fit the whole map" aria-label="Fit the whole map"><svg class="icon"><use href="#i-fit"/></svg></button>
+</div>
+<div id="filter" popover></div>
+<div id="pop" popover role="dialog" aria-labelledby="pop-title"></div>
+
+<script src="map-data.js"></script>
+<script>
+const KIND = { direction: 'Direction', backtest: 'Backtest', finding: 'Finding', check: 'Check', 'out-of-sample': 'Out-of-sample', submitted: 'Submitted' }
+const STATE = { kept: 'Kept', dropped: 'Dropped', failed: 'Failed', running: 'Testing', '': 'No verdict' }
+
+const $ = id => document.getElementById(id)
+// Everything from the data goes in as text, so markup in it is shown and never run.
+function el(tag, cls, ...inside) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  e.append(...inside)
+  return e
+}
+function svg(tag, attrs) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
+  for (const k in attrs) e.setAttribute(k, attrs[k])
+  return e
+}
+function icon(name, cls) {
+  const e = svg('svg', { class: 'icon small ' + cls, 'aria-hidden': 'true' })
+  e.append(svg('use', { href: '#i-' + name }))
+  return e
+}
+const stateName = state => STATE[state] ?? state
+const mark = state => icon(state, 'mark ' + state + (state === 'running' ? ' spin' : ''))
+// The leading ./ keeps every path inside the disk: no address or script can be written as one.
+const link = (a, path) => { if (path) a.href = './' + path; return a }
+const verdict = state => el('span', 'verdict ' + state, icon(state, state === 'running' ? 'spin' : ''), stateName(state))
+
+// What of the data is not in the form this page reads; empty when all of it is.
+function wrong(cards, where) {
+  if (!Array.isArray(cards)) return `${where} has no list "cards"`
+  for (const [i, card] of cards.entries()) {
+    const name = `card ${i + 1} of ${where}`
+    if (!card?.title) return `${name} has no "title"`
+    if (!KIND[card.kind]) return `the "kind" of "${card.title}" is not one of ${Object.keys(KIND).join(', ')}`
+    if (!((card.state || '') in STATE)) return `the "state" of "${card.title}" is not one of ${Object.keys(STATE).filter(Boolean).join(', ')} or ""`
+    const below = card.cards && wrong(card.cards, `"${card.title}"`)
+    if (below) return below
+  }
+  return ''
+}
+
+function start() {
+  const map = $('map'), canvas = $('canvas'), pop = $('pop'), find = $('find'), narrow = matchMedia('(max-width: 759px)')
+  let zoom = 1
+  const read = typeof study === 'object' && study
+  const columns = read && study.compare?.columns
+  const fault = !read ? 'map-data.js is not beside this page, or what follows "study =" in it is not valid JSON.'
+    : wrong(study.cards, 'the study') || (Array.isArray(columns) || !study.compare ? '' : '"compare" has no list "columns"')
+  if (fault) {
+    document.body.replaceChildren(el('p', '', !read ? fault : `This page cannot draw map-data.js: ${fault}. The form it reads is explained at the top of the map-data.js this page came with.`))
+    document.body.firstChild.id = 'fault'
+    return
+  }
+  const cards = study.cards, hidden = new Set(), seen = new Set()
+  document.title = study.title
+  link($('plan'), study.plan)
+  link($('report'), study.report)
+
+  function matches(card) {
+    const words = [card.title, card.note, card.summary].join(' ').toLowerCase()
+    return !hidden.has(card.state || '') && words.includes(find.value.trim().toLowerCase())
+  }
+  const shown = card => matches(card) || (card.cards || []).some(shown)
+
+  const shut = () => { if (pop.matches(':popover-open')) pop.hidePopover() }
+
+  function draw() {
+    shut()
+    const slim = narrow.matches, wires = svg('svg', { id: 'wires', 'aria-hidden': 'true' })
+    canvas.replaceChildren(wires)
+    let row = 0, right = 0
+    const at = (x, w) => { right = Math.max(right, x + w); return { x, w, y: 20 + row * 64 + (row && 8) } }
+    const put = (box, e) => {
+      Object.assign(e.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px' })
+      canvas.append(e)
+    }
+    function branch(list, from, depth) {
+      list.filter(shown).forEach((card, i) => {
+        if (slim || depth === 1 || i) row++
+        const state = card.state || '', x = slim ? 12 + Math.min(depth, 6) * 18 : depth === 1 ? 48 : 324 + (depth - 2) * 280
+        const box = at(x, slim ? map.clientWidth - x - 12 : depth === 1 ? 232 : 236)
+        const y = box.y + 26, y1 = from.y + 26, mid = (from.x + from.w + x) / 2, down = from.x + (slim ? 9 : 16)
+        const d = slim || depth === 1 ? `M${down} ${from.y + 52}V${y - 6}Q${down} ${y} ${down + 6} ${y}H${x}`
+          : y === y1 ? `M${from.x + from.w} ${y}H${x}`
+          : `M${from.x + from.w} ${y1}H${mid - 6}Q${mid} ${y1} ${mid} ${y1 + 6}V${y - 6}Q${mid} ${y} ${mid + 6} ${y}H${x}`
+        wires[state === 'kept' ? 'append' : 'prepend'](svg('path', { d, class: state }))
+        const b = el('button', 'card ' + state + (matches(card) ? '' : ' faint'),
+          el('span', '', icon(card.kind, 'kind'), el('span', 'title', card.title), state ? mark(state) : ''),
+          el('span', 'note', card.note || ''))
+        b.type = 'button'
+        b.ariaExpanded = 'false'
+        b.ariaLabel = `${KIND[card.kind] ?? card.kind}: ${card.title}. ${state && stateName(state) + '. '}${card.note || ''}. From ${from.title}`
+        b.onclick = () => open(card, b)
+        put(box, b)
+        branch(card.cards || [], { ...box, title: card.title }, depth + 1)
+      })
+    }
+    const root = link(el('a', 'card', el('span', '', icon('plan', 'kind'), el('span', 'title', study.title)), el('span', 'note', study.note || '')), study.plan)
+    const box = at(slim ? 12 : 24, slim ? map.clientWidth - 24 : 240)
+    put(box, root)
+    branch(cards, { ...box, title: study.title }, 1)
+    if (!row && cards.length) canvas.append(el('p', '', 'Nothing matches'))
+    if (!row && cards.length) canvas.lastChild.id = 'none'
+    canvas.style.width = slim ? '' : right + 24 + 'px'
+    canvas.style.height = 20 + row * 64 + 8 + 52 + 64 + 'px'
+    scale(slim ? 1 : zoom)
+  }
+
+  function scale(to) {
+    canvas.style.zoom = to
+    $('percent').value = Math.round(to * 100) + '%'
+  }
+  const zoomTo = to => scale(zoom = Math.min(2, Math.max(.3, to)))
+  $('out').onclick = () => zoomTo(zoom - .1)
+  $('in').onclick = () => zoomTo(zoom + .1)
+  $('fit').onclick = () => {
+    zoomTo(Math.min(1, map.clientWidth / parseFloat(canvas.style.width), map.clientHeight / parseFloat(canvas.style.height)))
+    map.scrollTo(0, 0)
+  }
+
+  function open(card, button) {
+    // From the keyboard another card can be pressed while this is open; closing hands focus back to the old one.
+    shut()
+    button.focus({ preventScroll: true })
+    const close = el('button', 'tool', icon('dropped', '')), title = el('h2', '', card.title)
+    close.type = 'button'
+    close.ariaLabel = 'Close'
+    close.onclick = () => pop.hidePopover()
+    title.id = 'pop-title'
+    pop.replaceChildren(el('div', 'top', title, close))
+    if (card.state) pop.append(verdict(card.state))
+    if (card.summary) pop.append(el('p', '', card.summary))
+    // JavaScript lists keys such as 2025 first; years read better after the other figures.
+    const year = ([k]) => /^\d+$/.test(k), figures = Object.entries(card.figures || {}).sort((a, b) => year(a) - year(b))
+    if (figures.length) pop.append(el('dl', '', ...figures.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))))
+    if (card.report) {
+      pop.append(link(el('a', '', 'Open report'), card.report))
+      pop.lastChild.id = 'open'
+    }
+    ($('open') || close).autofocus = true
+    pop.showPopover()
+    button.ariaExpanded = 'true'
+    pop.addEventListener('beforetoggle', () => { button.ariaExpanded = 'false' }, { once: true })
+    const r = button.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight
+    const above = r.top - h - 8
+    pop.style.left = Math.max(12, Math.min(r.right, innerWidth - 12) - w) + 'px'
+    pop.style.top = (above >= 8 ? above : Math.max(8, Math.min(r.bottom + 8, innerHeight - h - 8))) + 'px'
+  }
+  map.onscroll = shut
+
+  $('find-toggle').onclick = () => {
+    find.hidden = !find.hidden
+    $('find-toggle').ariaExpanded = String(!find.hidden)
+    if (find.hidden) { find.value = ''; draw() } else find.focus()
+  }
+  find.oninput = draw
+  const collect = card => { seen.add(card.state || ''); (card.cards || []).forEach(collect) }
+  cards.forEach(collect)
+  for (const state of seen) {
+    const box = el('input')
+    box.type = 'checkbox'
+    box.checked = true
+    box.onchange = () => { hidden[box.checked ? 'delete' : 'add'](state); draw() }
+    $('filter').append(el('label', '', box, stateName(state)))
+  }
+
+  function compare() {
+    const { columns = [], note = '', foot = '' } = study.compare || {}
+    // A currency sign may stand before the number or between it and its minus.
+    const value = figures => {
+      const [, before, n] = String(figures[columns[0]]).replaceAll(',', '').match(/^([^\d.]*)([\d.]+)/) || []
+      return n ? parseFloat(n) * (/[-−]/.test(before) ? -1 : 1) : -Infinity
+    }
+    const top = list => list.sort((a, b) => value(b.figures) - value(a.figures) || 0)
+    const filled = card => Object.keys(card.figures || {}).length > 0
+    const tests = card => (card.cards || []).flatMap(c => c.kind === 'direction' ? [] : [...(c.kind === 'backtest' && filled(c) ? [c] : []), ...tests(c)])
+    const figures = card => (filled(card) ? card : top(tests(card))[0])?.figures ?? {}
+    const body = el('tbody'), ranked = top(cards.filter(c => c.kind === 'direction').map(card => ({ card, figures: figures(card) })))
+    const best = ranked.find(r => r.card.state === 'kept')?.card
+    for (const { card, figures } of ranked) {
+      const cells = columns.map(name => {
+        const td = el('td', '', figures[name] ?? '–')
+        td.dataset.name = name
+        return td
+      })
+      body.append(el('tr', card === best ? 'best' : '',
+        el('td', '', el('b', '', card.title), el('small', '', card.summary || card.note || '')), ...cells,
+        el('td', '', card.state ? verdict(card.state) : '')))
+    }
+    $('compare').append(el('p', '', note),
+      el('table', '', el('thead', '', el('tr', '', ...['Direction', ...columns, 'Verdict'].map(t => el('th', '', t)))), body),
+      el('p', '', foot))
+  }
+  for (const radio of document.querySelectorAll('[name=view]')) radio.onchange = () => {
+    const on = radio.value === 'map'
+    map.hidden = !on
+    $('compare').hidden = on
+    for (const e of document.querySelectorAll('.on-map')) e.hidden = !on || (e === find && !find.value)
+    $('find-toggle').ariaExpanded = String(!find.hidden)
+    if (on) draw()
+  }
+  compare()
+  draw()
+  let width = innerWidth
+  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; if (!map.hidden) draw() } })
+}
+addEventListener('DOMContentLoaded', start)
+</script>
+</body>
+</html>

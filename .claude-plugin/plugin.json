@@ -1,0 +1,9 @@
+{
+  "name": "strategy-mining",
+  "version": "0.1.0",
+  "description": "Skills and sub-agents that take a trading idea, or an existing strategy, to a backtested strategy with a report, or to an honest \"no edge\".",
+  "author": { "name": "Quantumine Research" },
+  "repository": "https://github.com/QuantumineResearch/strategy-mining",
+  "license": "Apache-2.0",
+  "keywords": ["trading", "backtesting", "quant", "research", "strategy"]
+}

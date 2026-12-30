@@ -1,0 +1,12 @@
+{
+  "name": "quantumine-research",
+  "owner": { "name": "Quantumine Research" },
+  "description": "Trading research skills and sub-agents by Quantumine Research.",
+  "plugins": [
+    {
+      "name": "strategy-mining",
+      "source": "./",
+      "description": "Take a trading idea, or an existing strategy, to a backtested strategy with a report."
+    }
+  ]
+}
